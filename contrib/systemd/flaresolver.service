@@ -1,0 +1,67 @@
+# Unlicense: public domain. See README.md in this directory.
+#
+# Unit and binary name: flaresolver. Upstream MIT unit remains
+# flaresolverr.service at the repository root and is not this file.
+
+[Unit]
+Description=flaresolver HTTP challenge solver
+After=network.target
+
+[Service]
+Type=simple
+SyslogIdentifier=flaresolver
+DynamicUser=yes
+UMask=0077
+
+RuntimeDirectory=flaresolver
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/flaresolver
+# /run is tmpfs. Chromium --user-data-dir belongs under $RUNTIME_DIRECTORY.
+Environment=HOME=/run/flaresolver
+Environment=XDG_RUNTIME_DIR=/run/flaresolver
+Environment=XDG_CONFIG_HOME=/run/flaresolver
+Environment=XDG_CACHE_HOME=/run/flaresolver
+Environment=XDG_DATA_HOME=/run/flaresolver
+
+Environment=HOST=127.0.0.1
+Environment=PORT=8191
+
+# Override ExecStart in a drop-in if the binary is not at this path.
+ExecStart=/usr/bin/flaresolver
+
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillMode=control-group
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectProc=invisible
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# Chromium keeps its own sandbox on. Allow user namespaces: do not set
+# RestrictNamespaces=yes or PrivateUsers=yes. PrivateDevices=yes mounts a
+# private /dev/shm tmpfs for Chromium IPC.
+# V8 needs writable executable pages. Do not set MemoryDenyWriteExecute=.
+
+LimitNOFILE=65536
+TasksMax=4096
+MemoryMax=4G
+
+[Install]
+WantedBy=multi-user.target
