@@ -4,6 +4,10 @@
 # Advisories fail the gate. Sources are crates.io only. TLS is rustls.
 
 [graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
 all-features = false
 no-default-features = false
 
@@ -20,13 +24,9 @@ allow = [
     "Unlicense",
     "MIT",
     "Apache-2.0",
-    "Apache-2.0 WITH LLVM-exception",
-    "BSD-2-Clause",
     "BSD-3-Clause",
     "ISC",
     "Unicode-3.0",
-    "Unicode-DFS-2016",
-    "Zlib",
     # webpki-roots (rustls Mozilla CA roots).
     # [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) (accessed: 2026-12-12).
     "CDLA-Permissive-2.0",

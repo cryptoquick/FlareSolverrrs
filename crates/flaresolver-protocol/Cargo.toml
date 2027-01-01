@@ -4,6 +4,7 @@
 name = "flaresolver-protocol"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = true
 description = "FlareSolverr 3.5.2 JSON protocol types for flaresolver"
