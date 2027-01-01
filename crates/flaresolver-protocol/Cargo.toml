@@ -9,6 +9,9 @@ license.workspace = true
 publish = true
 description = "FlareSolverr 3.5.2 JSON protocol types for flaresolver"
 readme = "README.md"
+repository.workspace = true
+keywords = ["cloudflare", "flaresolverr", "serde"]
+categories = ["web-programming", "encoding"]
 
 [dependencies]
 serde = { workspace = true }

@@ -1,3 +1,12 @@
+# SPDX-License-Identifier: Unlicense
+#
+# GitHub Release for flaresolver on v*.*.* tags (manual signed tags only).
+# Builds the standalone binary from packages.flaresolver-unwrapped, which has
+# no Chromium wrapper, then points its ELF interpreter at the system glibc
+# loader and drops the Nix RUNPATH so the tarball runs on ordinary Linux
+# hosts (glibc 2.39 or newer). Chromium must be installed on the host or
+# named by CHROME_PATH.
+
 name: Release
 
 on:
@@ -5,59 +14,54 @@ on:
     tags:
       - "v*.*.*"
 
+permissions:
+  contents: write
+
 jobs:
-  create-release:
-    name: Create release
-    runs-on: ubuntu-22.04
+  release:
+    name: Linux release binary
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Build changelog
-        id: github_changelog
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build standalone flaresolver
+        run: nix build .#flaresolver-unwrapped --print-build-logs
+
+      - name: Package tarball and checksums
         run: |
-          changelog=$(git log $(git tag | tail -2 | head -1)..HEAD --no-merges --oneline)
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
-          echo "$changelog" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+          name="flaresolver-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu"
+          mkdir -p "dist/${name}"
+          install -m 0755 result/bin/flaresolver "dist/${name}/flaresolver"
+          cp crates/flaresolver/README.md "dist/${name}/README.md"
+          cp UNLICENSE "dist/${name}/UNLICENSE"
+          bin="dist/${name}/flaresolver"
+          nix shell nixpkgs#patchelf nixpkgs#binutils --command patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 --remove-rpath "${bin}"
+          nix shell nixpkgs#binutils --command readelf -l "${bin}" | grep -F '/lib64/ld-linux-x86-64.so.2'
+          if nix shell nixpkgs#binutils --command readelf -d "${bin}" | grep -E 'RPATH|RUNPATH'; then
+            echo "release binary still has an RPATH/RUNPATH" >&2
+            exit 1
+          fi
+          tar -C dist -czf "dist/${name}.tar.gz" "${name}"
+          (cd dist && sha256sum "${name}.tar.gz" > SHA256SUMS)
 
-      - name: Create release
-        uses: softprops/action-gh-release@v3
-        with:
-          body: ${{ steps.github_changelog.outputs.changelog }}
+      - name: Upload GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-
-  build-package:
-    name: Build binaries
-    needs: create-release
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-22.04, windows-latest]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-
-      - name: Build artifacts
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m pip install -r requirements.txt
-          python -m pip install pyinstaller==6.22.2
-          cd src
-          python build_package.py
-
-      - name: Upload release artifacts
-        uses: softprops/action-gh-release@v3
-        with:
-          files: ./dist/flaresolverr_*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" \
+            "dist/flaresolver-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz" \
+            dist/SHA256SUMS \
+            --verify-tag \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes

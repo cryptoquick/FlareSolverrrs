@@ -11,6 +11,51 @@
 
 FlareSolverr is a proxy server to bypass Cloudflare and DDoS-GUARD protection.
 
+## FlareSolverrrs v0.1.0 (Rust + Nix)
+
+This repository, [FlareSolverrrs](https://github.com/cryptoquick/FlareSolverrrs), is a clean Rust rewrite of FlareSolverr, packaged with a Nix flake. The crate and binary are named `flaresolver`, and the Cargo version is `0.1.0`. The JSON `version` field in API responses stays `3.5.2`, and the HTTP `/v1` API stays compatible with FlareSolverr 3.5.2, so existing clients keep working. The sections below this one are the upstream FlareSolverr documentation and describe the Python implementation.
+
+The workspace has three crates:
+
+- [`flaresolver-protocol`](crates/flaresolver-protocol): serde types and the exact FlareSolverr 3.5.2 JSON strings.
+- [`flaresolver-browser`](crates/flaresolver-browser): Chromium DevTools Protocol (CDP) client and the Cloudflare challenge loop.
+- [`flaresolver`](crates/flaresolver): the HTTP server binary.
+
+### Build and run with Nix
+
+```bash
+nix build .#flaresolver             # wrapped binary; sets CHROME_PATH to nixpkgs Chromium
+nix build .#flaresolver-unwrapped   # standalone binary; finds Chromium via CHROME_PATH or PATH
+nix run .#flaresolver
+nix develop                         # dev shell: Rust toolchain, Chromium, xvfb-run, cargo-deny
+nix flake check --print-build-logs  # build, clippy (-D warnings), rustfmt, cargo-deny, tests
+```
+
+The flake exposes `packages.flaresolver` (also `packages.default`), `packages.flaresolver-unwrapped`, `nixosModules.flaresolver` (option `services.flaresolver`), and `devShells.default`.
+
+The `justfile` wraps the same commands: `just check`, `just build`, `just develop`, `just run`, `just fetch`, `just deny`, `just test`, and `just deploy HOST` (runs `nixos-rebuild switch --flake .#HOST`). On a host without `just`, run `nix run nixpkgs#just -- <recipe>`.
+
+### Hardened systemd service
+
+- [`contrib/systemd/flaresolver.service`](contrib/systemd/flaresolver.service) is the new hardened unit; notes are in [`contrib/systemd/README.md`](contrib/systemd/README.md). The upstream `flaresolverr.service` at the repository root is kept unchanged and is not used by this binary.
+- On NixOS, import `nixosModules.flaresolver` and set `services.flaresolver.enable = true;`.
+- Default bind is localhost, `127.0.0.1:8191` (`HOST`/`PORT`). Upstream Python defaulted to `0.0.0.0`.
+- Browser profiles live on tmpfs: `RuntimeDirectory=flaresolver` (mode 0700) under `/run/flaresolver`, removed when the unit stops.
+- Chromium's own sandbox stays enabled; the unit never passes `--no-sandbox`.
+- The unit runs as a `DynamicUser` with `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, and resource caps.
+
+### Release binaries
+
+Pushing a `v*.*.*` tag (manual signed tags only) runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It builds `packages.flaresolver-unwrapped` with Nix and uploads `flaresolver-<tag>-x86_64-unknown-linux-gnu.tar.gz` plus `SHA256SUMS` to the GitHub Release. The release binary has no Nix store paths, so it runs on ordinary x86-64 Linux hosts with glibc 2.39 or newer; install Chromium on the host or point `CHROME_PATH` at it.
+
+### Dependency audit
+
+Every crate in `Cargo.lock` is inventoried in [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md). The cargo-deny policy is in [`deny.toml`](deny.toml), and `nix flake check` runs cargo-deny against a pinned RustSec advisory database.
+
+### License boundary
+
+New Rust, Nix, and documentation files are dedicated to the public domain under the Unlicense (see [`UNLICENSE`](UNLICENSE)). The upstream Python implementation in [`src/`](src) and the other upstream files stay MIT under the root [`LICENSE`](LICENSE), side by side with the rewrite. [`docs/LICENSE.md`](docs/LICENSE.md) lists every path.
+
 ## How it works
 
 FlareSolverr starts a proxy server, and it waits for user requests in an idle state using few resources.
