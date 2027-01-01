@@ -9,6 +9,9 @@ license.workspace = true
 publish = true
 description = "FlareSolverr 3.5.2 compatible proxy server (Rust)"
 readme = "README.md"
+repository.workspace = true
+keywords = ["cloudflare", "flaresolverr", "proxy"]
+categories = ["web-programming::http-server", "command-line-utilities"]
 default-run = "flaresolver"
 
 [dependencies]

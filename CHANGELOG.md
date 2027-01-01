@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.0] - 2027-01-01
+
+First release of FlareSolverrrs, a clean Rust rewrite of FlareSolverr.
+
+* Rust workspace with three crates: `flaresolver-protocol` (serde types and exact FlareSolverr 3.5.2 JSON strings), `flaresolver-browser` (Chromium CDP client and Cloudflare challenge loop), and `flaresolver` (HTTP server binary)
+* HTTP `/v1` API compatible with FlareSolverr 3.5.2; the JSON `version` field stays `3.5.2`
+* Default bind is localhost `127.0.0.1:8191` instead of upstream `0.0.0.0`
+* Nix flake: `packages.flaresolver` (wrapped with nixpkgs Chromium), `packages.flaresolver-unwrapped`, `nixosModules.flaresolver` (`services.flaresolver`), and `devShells.default`; built with Rust 1.101.0
+* `justfile` recipes for check, build, develop, run, fetch, deny, test, and deploy
+* Hardened systemd unit `contrib/systemd/flaresolver.service`: localhost bind, tmpfs browser profiles under `/run/flaresolver`, Chromium sandbox enabled, `DynamicUser`
+* Full lockfile crate audit in `docs/DEPENDENCIES.md` with cargo-deny policy in `deny.toml`
+* CI: `nix flake check` workflow; GitHub Release workflow builds the standalone Linux x86-64 binary with Nix on `v*.*.*` tags and uploads a tarball plus `SHA256SUMS`; upstream autotag and Docker release workflows removed
+* crates.io metadata for all three crates (repository, homepage, readme, keywords, categories)
+* New Rust and Nix files are Unlicense; the upstream MIT Python implementation stays in `src/` as a side-by-side reference (see `docs/LICENSE.md`)
+
 ## v3.5.2 (2026/09/12)
 * Update build_package.py
 * Disable breaking Local Network Access Checks popup
