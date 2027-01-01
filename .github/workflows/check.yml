@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Unlicense
+#
+# Optional public mirror of `just check`. Of-record green is
+# `nix run nixpkgs#just -- check` on surmount-1.
+
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    name: nix flake check
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: nix flake check
+        run: nix flake check --print-build-logs
